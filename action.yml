@@ -1,0 +1,45 @@
+name: Flowhawk deploy check
+description: After a deploy, wait for Flowhawk's verdict on it and fail the job if the release made a business flow worse.
+author: Flowhawk
+branding:
+  icon: activity
+  color: green
+inputs:
+  api-key:
+    description: A Flowhawk REST API key with the viewer role (Settings > API keys > REST API). Pass it from a secret.
+    required: true
+  service:
+    description: The service that was deployed, as it reports itself in service.name.
+    required: true
+  version:
+    description: The version that was deployed, as the service reports it in service.version. Defaults to the commit being built; a service that reports the short commit id is found too.
+    required: false
+    default: ${{ github.sha }}
+  wait:
+    description: "first: stop at the first reading, about ten minutes after the new version starts serving. final: wait for the final verdict, half an hour after the deploy."
+    required: false
+    default: first
+  timeout-minutes:
+    description: How long to wait for the deploy to show up and be judged before giving up without failing.
+    required: false
+    default: "20"
+  fail-on-regression:
+    description: Fail the job when the verdict is regressed.
+    required: false
+    default: "true"
+  api-url:
+    description: Your Flowhawk API. Change it only if you run Flowhawk in your own cloud.
+    required: false
+    default: https://api.flowhawk.dev
+outputs:
+  status:
+    description: healthy, regressed, no_data, superseded, too_early, or not_seen when the deploy never showed up in time.
+  final:
+    description: true when the half hour after the deploy is over and the verdict won't change.
+  headline:
+    description: The verdict in one sentence.
+  link:
+    description: The deploy in Flowhawk's Changes page.
+runs:
+  using: node24
+  main: index.mjs
