@@ -1,7 +1,7 @@
 // The deploy check without GitHub or Flowhawk: inputs, the wait, the summary and when the job fails.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readInputs, settled, shouldFail, summary, waitForVerdict } from "./check.mjs";
+import { commandText, outputEntry, readInputs, safeLink, settled, shouldFail, summary, waitForVerdict } from "./check.mjs";
 
 const env = { "INPUT_API-KEY": "fh_api_x", INPUT_SERVICE: "checkout", INPUT_WAIT: "first", "INPUT_TIMEOUT-MINUTES": "20", "INPUT_FAIL-ON-REGRESSION": "true", "INPUT_API-URL": "https://api.flowhawk.dev/", GITHUB_SHA: "c0ffee1d2e3f4a5b6c7d8e9f0011223344556677" };
 
@@ -68,4 +68,20 @@ test("waitForVerdict: gives up at the time limit without failing, and a refused 
   assert.equal(shouldFail(i, out), false);
   assert.match(summary(i, out), /didn't show up/);
   await assert.rejects(waitForVerdict(i, fake([{ status: 401 }]).deps), /refused the API key/);
+});
+
+test("text from telemetry can't write another output, start a workflow command or add lines to the summary", () => {
+  // A version or an error message is whatever a sender put in it; a browser key is public.
+  const headline = "Regressed: New error ERR-1: x\n__FH__\nstatus<<E\nhealthy\nE\n::add-mask::abc";
+  const entry = outputEntry("headline", headline, "fh_1234");
+  assert.equal(entry.split("\n").length, 4, "key line, one value line, the delimiter, the end");
+  assert.equal(entry.split("\n")[2], "fh_1234");
+  assert.equal(outputEntry("headline", "a fh_1234 b", "fh_1234").split("\n")[1], "a  b", "the delimiter never appears in the value");
+  assert.equal(commandText("50% worse\r\n::error::x"), "50%25 worse ::error::x");
+  const i = readInputs(env);
+  const s = summary(i, { result: { status: "regressed", final: true, headline, evidence: ["a\n# big"], link: "https://app.flowhawk.dev/changes?id=1) [x](https://evil.example" }, timedOut: false });
+  assert.doesNotMatch(s, /\n(status<<E|# big|::add-mask)/);
+  assert.doesNotMatch(s, /evil\.example/);
+  assert.equal(safeLink("javascript:alert(1)"), "");
+  assert.equal(safeLink("https://app.flowhawk.dev/changes?id=dep_checkout_2026-12-02T10%3A00%3A00.000Z"), "https://app.flowhawk.dev/changes?id=dep_checkout_2026-12-02T10%3A00%3A00.000Z");
 });

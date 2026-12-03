@@ -45,7 +45,8 @@ export async function waitForVerdict(i, { fetch, sleep, now, log, pollMs = 60_00
     else if (res.status === 404) log(`${i.service} ${short(i.version)} hasn't shown up yet: Flowhawk sees a deploy once the new version sends traffic.`);
     else if (res.ok) {
       last = await res.json();
-      log(`${STATUS_LABEL[last.status] ?? last.status}${last.final ? "" : " (not final)"}: ${last.headline}`);
+      if (!last || typeof last !== "object") last = undefined;
+      else log(`${STATUS_LABEL[last.status] ?? last.status}${last.final ? "" : " (not final)"}: ${last.headline}`);
       if (settled(last, i.wait)) return { result: last, timedOut: false };
     } else log(`Flowhawk answered ${res.status}. Trying again.`);
     if (now() + pollMs > end) return { result: last, timedOut: true };
@@ -55,15 +56,30 @@ export async function waitForVerdict(i, { fetch, sleep, now, log, pollMs = 60_00
 
 export const short = (v) => (/^[0-9a-f]{12,}$/i.test(v ?? "") ? v.slice(0, 7) : v ?? "");
 
-/** The job summary, in Markdown. */
+/** Text on one line: line breaks and other control characters become spaces. */
+export const oneLine = (v) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
+
+/** Text as the data of a workflow command (::error::), escaped as GitHub's own toolkit does. */
+export const commandText = (v) => oneLine(v).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+
+/** One entry of the GITHUB_OUTPUT file: the value on one line, behind a delimiter the value can't contain. */
+export function outputEntry(key, value, delimiter) {
+  const v = oneLine(value).split(delimiter).join("");
+  return `${key}<<${delimiter}\n${v}\n${delimiter}\n`;
+}
+
+/** A link only when it is an https (or local http) address without anything Markdown would read as more. */
+export const safeLink = (v) => (/^https?:\/\/[^\s()<>\[\]"']+$/.test(String(v ?? "")) ? String(v) : "");
+
+/** The job summary, in Markdown. Text from Flowhawk is kept on its line; GitHub removes scripts from summaries itself. */
 export function summary(i, out) {
   const r = out.result;
   if (!r) return `### Flowhawk deploy check\n\n${i.service} ${short(i.version)} didn't show up in Flowhawk within the time limit, so there is no verdict. A deploy is seen once the new version sends traffic with its service.version.\n`;
-  const lines = [`### Flowhawk deploy check: ${STATUS_LABEL[r.status] ?? r.status}${r.final ? "" : " (so far)"}`, "", r.headline, ""];
-  for (const e of r.evidence ?? []) lines.push(`- ${e}`);
+  const lines = [`### Flowhawk deploy check: ${STATUS_LABEL[r.status] ?? oneLine(r.status)}${r.final ? "" : " (so far)"}`, "", oneLine(r.headline), ""];
+  for (const e of r.evidence ?? []) lines.push(`- ${oneLine(e)}`);
   if (r.evidence?.length) lines.push("");
   if (out.timedOut && !r.final) lines.push("The wait ran out before the verdict was final; the result above is the latest reading.", "");
-  if (r.link) lines.push(`[Open in Flowhawk](${r.link})`, "");
+  if (safeLink(r.link)) lines.push(`[Open in Flowhawk](${safeLink(r.link)})`, "");
   return lines.join("\n");
 }
 
