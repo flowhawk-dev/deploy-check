@@ -53,6 +53,18 @@ Waiting uses runner minutes. With `wait: first` a check usually takes 10 to 15 m
   run: ./rollback.sh
 ```
 
+## Badge
+
+Show that your deploys are checked:
+
+[![Deploys checked by Flowhawk](https://flowhawk.dev/badge/deploy-check.svg)](https://flowhawk.dev/integrations/deploy-check-github-action)
+
+```markdown
+[![Deploys checked by Flowhawk](https://flowhawk.dev/badge/deploy-check.svg)](https://flowhawk.dev/integrations/deploy-check-github-action)
+```
+
+The badge is a fixed picture and shows no verdict. The full guide is at [flowhawk.dev/integrations/deploy-check-github-action](https://flowhawk.dev/integrations/deploy-check-github-action).
+
 ## Privacy
 
 The Action sends the service name, the version and your key to your Flowhawk API, and nothing else. It reads the verdict and writes it to the job's summary and outputs.
